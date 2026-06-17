@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ML Defect Prediction &amp; Auto-Adjustment Control Center</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-deep: #06070b;
+            --bg-base: #0b0d14;
+            --bg-surface: #111420;
+		            --bg-elevated: #171a28;
+            --bg-hover: #1e2233;
+            --border: rgba(255, 255, 255, 0.06);
+            --border-strong: rgba(255, 255, 255, 0.12);
+            --text-primary: #eef0f6;
+            --text-secondary: #8b92a8;
+            --text-tertiary: #565d73;
+            --cyan: #22d3ee;
+            --cyan-dim: rgba(34, 211, 238, 0.12);
+            --green: #34d399;
+            --green-dim: rgba(52, 211, 153, 0.12);
+            --yellow: #fbbf24;
+            --yellow-dim: rgba(251, 191, 36, 0.12);
+            --red: #f87171;
+            --red-dim: rgba(248, 113, 113, 0.12);
+            --purple: #a78bfa;
+            --purple-dim: rgba(167, 139, 250, 0.12);
+            --radius-sm: 8px;
+            --radius-md: 12px;
+            --radius-lg: 16px;
+            --glow-cyan: 0 0 40px rgba(34, 211, 238, 0.08);
+            --glow-red: 0 0 40px rgba(248, 113, 113, 0.12);
+        }
+
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        html { scroll-behavior: smooth; }
+
+        body {
+            font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg-deep);
+            color: var(--text-primary);
+            min-height: 100vh;
+            line-height: 1.5;
+            overflow-x: hidden;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background:
+                radial-gradient(ellipse 80% 50% at 20% -10%, rgba(34, 211, 238, 0.06), transparent),
+                radial-gradient(ellipse 60% 40% at 90% 10%, rgba(167, 139, 250, 0.05), transparent),
+                linear-gradient(rgba(255,255,255,0.015) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,0.015) 1px, transparent 1px);
+            background-size: 100% 100%, 100% 100%, 48px 48px, 48px 48px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .app { position: relative; z-index: 1; max-width: 1560px; margin: 0 auto; padding: 28px 32px 40px; }
+
+        .header { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 28px; flex-wrap: wrap; }
+        .brand { display: flex; align-items: center; gap: 16px; }
+        .brand-icon { width: 44px; height: 44px; background: var(--bg-elevated); border: 1px solid var(--border-strong); border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; box-shadow: var(--glow-cyan); }
+        .brand-icon svg { width: 22px; height: 22px; stroke: var(--cyan); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+        .brand-text h1 { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.3; }
+        .brand-text p { font-size: 0.78rem; color: var(--text-secondary); margin-top: 2px; }
+        .header-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+        .status-pill { display: flex; align-items: center; gap: 8px; padding: 8px 14px; background: var(--bg-surface); border: 1px solid var(--border); border-radius: 999px; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+        .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
+        .status-pill.cooling .status-dot { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); animation: blink 1.2s ease infinite; }
+        .status-pill.critical .status-dot { background: var(--red); box-shadow: 0 0 8px var(--red); animation: blink 0.6s ease infinite; }
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+        .btn { display: inline-flex; align-items: center; gap: 7px; padding: 9px 16px; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-primary); font-family: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer; transition: background 0.2s, border-color 0.2s, transform 0.15s; white-space: nowrap; }
+        .btn svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+        .btn:hover { background: var(--bg-hover); border-color: var(--border-strong); }
+        .btn:active { transform: scale(0.97); }
+        .btn-primary { background: var(--cyan-dim); border-color: rgba(34, 211, 238, 0.35); color: var(--cyan); }
+        .btn-primary.active { background: rgba(34, 211, 238, 0.2); box-shadow: var(--glow-cyan); }
+        .btn-ghost { background: transparent; }
+
+        .layout { display: grid; grid-template-columns: 1fr 400px; gap: 22px; align-items: start; }
+        @media (max-width: 1200px) { .layout { grid-template-columns: 1fr; } }
+        .main-col { display: flex; flex-direction: column; gap: 20px; }
+        .side-col { display: flex; flex-direction: column; gap: 20px; position: sticky; top: 20px; }
+
+        .card { background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+        .card-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--border); }
+        .card-title { display: flex; align-items: center; gap: 10px; font-size: 0.82rem; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.06em; }
+        .card-title svg { width: 16px; height: 16px; stroke: var(--text-tertiary); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+        .card-body { padding: 20px; }
+
+        .metrics-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+        @media (max-width: 900px) { .metrics-row { grid-template-columns: repeat(2, 1fr); } }
+
+        .metric-card { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 18px; transition: border-color 0.3s, box-shadow 0.3s; }
+        .metric-card.alert { border-color: rgba(248, 113, 113, 0.4); box-shadow: var(--glow-red); }
+        .metric-card.warn { border-color: rgba(251, 191, 36, 0.35); }
+        .metric-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
+        .metric-label { font-size: 0.72rem; font-weight: 600; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.05em; }
+        .metric-icon { width: 32px; height: 32px; border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; background: var(--bg-surface); }
+        .metric-icon svg { width: 16px; height: 16px; stroke: var(--text-secondary); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+        .metric-value { font-size: 1.65rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; margin-bottom: 4px; }
+        .metric-unit { font-size: 0.85rem; font-weight: 500; color: var(--text-secondary); }
+        .metric-sub { font-size: 0.72rem; color: var(--text-tertiary); margin-bottom: 12px; }
+        .sparkline { width: 100%; height: 36px; display: block; }
+        .bar-track { height: 3px; background: rgba(255,255,255,0.06); border-radius: 2px; overflow: hidden; margin-top: 8px; }
+        .bar-fill { height: 100%; width: 0%; border-radius: 2px; transition: width 0.35s ease, background 0.35s; background: var(--cyan); }
+        .metric-card.risk .metric-value { color: var(--yellow); }
+        .metric-card.risk.critical .metric-value { color: var(--red); }
+
+        .chart-wrap { position: relative; height: 180px; background: var(--bg-elevated); border-radius: var(--radius-md); border: 1px solid var(--border); overflow: hidden; }
+        .chart-wrap canvas { width: 100%; height: 100%; display: block; }
+        .chart-legend { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 12px; }
+        .legend-item { display: flex; align-items: center; gap: 6px; font-size: 0.72rem; color: var(--text-secondary); }
+        .legend-dot { width: 8px; height: 8px; border-radius: 2px; }
+
+        .scenario-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+        @media (max-width: 700px) { .scenario-grid { grid-template-columns: repeat(2, 1fr); } }
+        .scenario-btn { flex-direction: column; align-items: flex-start; gap: 6px; padding: 14px; text-align: left; height: auto; min-height: 72px; }
+        .scenario-btn .scen-name { font-size: 0.82rem; font-weight: 600; color: var(--text-primary); }
+        .scenario-btn .scen-desc { font-size: 0.68rem; color: var(--text-tertiary); line-height: 1.35; font-weight: 400; }
+        .scenario-btn.active { background: var(--red-dim); border-color: rgba(248, 113, 113, 0.4); }
+        .scenario-btn.active .scen-name { color: var(--red); }
+        .scenario-btn.normal-active { background: var(--green-dim); border-color: rgba(52, 211, 153, 0.35); }
+        .scenario-btn.normal-active .scen-name { color: var(--green); }
+
+        .controls-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+        .slider-group { flex: 1; min-width: 180px; }
+        .slider-label { display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--text-secondary); margin-bottom: 6px; }
+        .slider-label span:last-child { font-family: 'IBM Plex Mono', monospace; color: var(--cyan); }
+        input[type="range"] { width: 100%; height: 4px; appearance: none; background: rgba(255,255,255,0.08); border-radius: 2px; outline: none; }
+        input[type="range"]::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--cyan); cursor: pointer; border: 2px solid var(--bg-deep); }
+
+        .log-panel { background: #050609; border: 1px solid var(--border); border-radius: var(--radius-md); height: 200px; overflow-y: auto; padding: 14px 16px; font-family: 'IBM Plex Mono', monospace; font-size: 0.74rem; line-height: 1.7; }
+        .log-panel::-webkit-scrollbar { width: 5px; }
+        .log-panel::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 3px; }
+        .log-entry { display: flex; gap: 10px; margin-bottom: 3px; }
+        .log-time { color: var(--text-tertiary); flex-shrink: 0; }
+        .log-msg.system { color: var(--cyan); }
+        .log-msg.warn { color: var(--yellow); }
+        .log-msg.danger { color: var(--red); }
+        .log-msg.info { color: var(--text-secondary); }
+
+        .model-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; background: var(--purple-dim); border: 1px solid rgba(167, 139, 250, 0.25); border-radius: 999px; font-size: 0.68rem; font-weight: 600; color: var(--purple); }
+
+        .formula-block { background: #0a0c12; border: 1px solid var(--border); border-radius: var(--radius-md); padding: 18px 16px; margin: 14px 0; overflow-x: auto; }
+        .formula-main { font-family: 'IBM Plex Mono', monospace; font-size: 0.88rem; color: var(--cyan); text-align: center; line-height: 1.8; white-space: nowrap; }
+        .formula-sub { font-family: 'IBM Plex Mono', monospace; font-size: 0.72rem; color: var(--text-tertiary); text-align: center; margin-top: 10px; line-height: 1.6; }
+
+        .criteria-list { display: flex; flex-direction: column; gap: 12px; }
+        .criteria-item { padding: 12px 14px; background: var(--bg-elevated); border-radius: var(--radius-sm); border-left: 3px solid var(--border-strong); }
+        .criteria-item.temp { border-left-color: var(--cyan); }
+        .criteria-item.vib { border-left-color: var(--yellow); }
+        .criteria-item.press { border-left-color: var(--text-tertiary); }
+        .criteria-item.auto { border-left-color: var(--red); }
+        .criteria-name { font-size: 0.78rem; font-weight: 600; margin-bottom: 4px; }
+        .criteria-desc { font-size: 0.72rem; color: var(--text-secondary); line-height: 1.45; }
+        .mono-val { font-family: 'IBM Plex Mono', monospace; color: var(--text-primary); font-weight: 600; }
+
+        .contrib-list { display: flex; flex-direction: column; gap: 10px; }
+        .contrib-row { display: grid; grid-template-columns: 72px 1fr 48px; align-items: center; gap: 10px; }
+        .contrib-label { font-size: 0.72rem; color: var(--text-secondary); }
+        .contrib-bar-track { height: 6px; background: rgba(255,255,255,0.05); border-radius: 3px; overflow: hidden; }
+        .contrib-bar-fill { height: 100%; border-radius: 3px; transition: width 0.4s ease; }
+        .contrib-pct { font-family: 'IBM Plex Mono', monospace; font-size: 0.72rem; text-align: right; color: var(--text-primary); }
+
+        .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+        .stat-box { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; }
+        .stat-label { font-size: 0.68rem; color: var(--text-tertiary); margin-bottom: 4px; }
+        .stat-value { font-family: 'IBM Plex Mono', monospace; font-size: 0.95rem; font-weight: 600; }
+
+        .pipeline { display: flex; align-items: center; gap: 6px; margin-top: 14px; flex-wrap: wrap; }
+        .pipe-node { padding: 6px 10px; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 6px; font-size: 0.65rem; font-weight: 600; color: var(--text-tertiary); transition: all 0.3s; }
+        .pipe-node.active { border-color: rgba(34, 211, 238, 0.4); color: var(--cyan); background: var(--cyan-dim); }
+        .pipe-arrow { color: var(--text-tertiary); font-size: 0.7rem; }
+        .divider { height: 1px; background: var(--border); margin: 16px 0; }
+        .tag-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+        .tag { padding: 3px 8px; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 4px; font-size: 0.65rem; color: var(--text-secondary); }
+
+        .alert-banner { display: none; align-items: center; gap: 12px; padding: 12px 18px; background: var(--red-dim); border: 1px solid rgba(248, 113, 113, 0.3); border-radius: var(--radius-md); margin-bottom: 20px; animation: slideDown 0.4s ease; }
+        .alert-banner.visible { display: flex; }
+        @keyframes slideDown { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+        .alert-banner svg { width: 18px; height: 18px; stroke: var(--red); fill: none; stroke-width: 2; flex-shrink: 0; }
+        .alert-banner p { font-size: 0.82rem; color: var(--text-primary); }
+        .alert-banner strong { color: var(--red); }
+    </style>
+</head>
+<body>
+
+<div class="app">
+    <div id="alertBanner" class="alert-banner">
+        <svg viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        <p id="alertText"><strong>Auto feedback active</strong> &mdash; defect probability exceeded threshold. Cooling and deceleration in progress.</p>
+    </div>
+
+    <header class="header">
+        <div class="brand">
+            <div class="brand-icon">
+                <svg viewBox="0 0 24 24"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/><circle cx="12" cy="12" r="3"/></svg>
+            </div>
+            <div class="brand-text">
+                <h1>ML Defect Prediction &amp; Auto-Adjustment Control Center</h1>
+                <p>Simulated ML inference &middot; multi-sensor fusion &middot; closed-loop control</p>
+            </div>
+        </div>
+        <div class="header-actions">
+            <div id="statusPill" class="status-pill">
+                <span class="status-dot"></span>
+                <span id="statusText">Normal Run</span>
+            </div>
+            <button id="btnStart" class="btn btn-primary" onclick="startSimulation()">
+                <svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                Start
+            </button>
+            <button class="btn" onclick="stopSimulation()">
+                <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/></svg>
+                Stop
+            </button>
+            <button class="btn btn-ghost" onclick="resetSimulation()">
+                <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                Reset
+            </button>
+            <button class="btn btn-ghost" onclick="exportLogs()">
+                <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                Export Logs
+            </button>
+        </div>
+    </header>
+
+    <div class="layout">
+        <div class="main-col">
+            <div class="metrics-row">
+                <div id="cardTemp" class="metric-card">
+                    <div class="metric-top">
+                        <span class="metric-label">Temperature</span>
+                        <div class="metric-icon"><svg viewBox="0 0 24 24"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg></div>
+                    </div>
+                    <div class="metric-value"><span id="tempVal">60.0</span><span class="metric-unit"> &deg;C</span></div>
+                    <div class="metric-sub">Baseline: 70&deg;C &middot; &sigma;=<span id="tempSigma">0.0</span></div>
+                    <canvas id="sparkTemp" class="sparkline" width="200" height="36"></canvas>
+                    <div class="bar-track"><div id="tempBar" class="bar-fill"></div></div>
+                </div>
+                <div id="cardVib" class="metric-card">
+                    <div class="metric-top">
+                        <span class="metric-label">Vibration</span>
+                        <div class="metric-icon"><svg viewBox="0 0 24 24"><path d="M2 12h2M6 12h2M10 12h2M14 12h2M18 12h2M22 12h2"/><path d="M4 8v8M8 5v14M12 9v6M16 7v10M20 6v12" opacity="0.5"/></svg></div>
+                    </div>
+                    <div class="metric-value"><span id="vibVal">10.0</span><span class="metric-unit"> Hz</span></div>
+                    <div class="metric-sub">Baseline: 15 Hz &middot; &sigma;=<span id="vibSigma">0.0</span></div>
+                    <canvas id="sparkVib" class="sparkline" width="200" height="36"></canvas>
+                    <div class="bar-track"><div id="vibBar" class="bar-fill"></div></div>
+                </div>
+                <div id="cardPress" class="metric-card">
+                    <div class="metric-top">
+                        <span class="metric-label">Pressure</span>
+                        <div class="metric-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></div>
+                    </div>
+                    <div class="metric-value"><span id="pressVal">100.0</span><span class="metric-unit"> kPa</span></div>
+                    <div class="metric-sub">Baseline: 120 kPa &middot; &sigma;=<span id="pressSigma">0.0</span></div>
+                    <canvas id="sparkPress" class="sparkline" width="200" height="36"></canvas>
+                    <div class="bar-track"><div id="pressBar" class="bar-fill"></div></div>
+                </div>
+                <div id="cardProb" class="metric-card risk">
+                    <div class="metric-top">
+                        <span class="metric-label">Defect Probability</span>
+                        <div class="metric-icon"><svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5M2 12l10 5 10-5"/></svg></div>
+                    </div>
+                    <div class="metric-value"><span id="probVal">0.0</span><span class="metric-unit"> %</span></div>
+                    <div class="metric-sub">Confidence <span id="confidenceVal">98.2</span>% &middot; Latency <span id="latencyVal">12</span>ms</div>
+                    <canvas id="sparkProb" class="sparkline" width="200" height="36"></canvas>
+                    <div class="bar-track"><div id="probBar" class="bar-fill" style="background:var(--yellow)"></div></div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-head">
+                    <span class="card-title"><svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>Real-Time Time-Series Monitor</span>
+                    <span class="model-badge">60-tick window</span>
+                </div>
+                <div class="card-body">
+                    <div class="chart-wrap"><canvas id="mainChart"></canvas></div>
+                    <div class="chart-legend">
+                        <div class="legend-item"><span class="legend-dot" style="background:#22d3ee"></span>Temperature (norm)</div>
+                        <div class="legend-item"><span class="legend-dot" style="background:#a78bfa"></span>Vibration (norm)</div>
+                        <div class="legend-item"><span class="legend-dot" style="background:#34d399"></span>Pressure (norm)</div>
+                        <div class="legend-item"><span class="legend-dot" style="background:#fbbf24"></span>Defect probability</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-head">
+                    <span class="card-title"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Anomaly Scenario Injector</span>
+                </div>
+                <div class="card-body">
+                    <div class="scenario-grid" id="scenarioGrid">
+                        <button class="btn scenario-btn normal-active" data-scen="NORMAL" onclick="setScenario('NORMAL')">
+                            <span class="scen-name">Normal Load</span><span class="scen-desc">Stable operation within design limits</span>
+                        </button>
+                        <button class="btn scenario-btn" data-scen="HOT" onclick="setScenario('HOT')">
+                            <span class="scen-name">Thermal Runaway</span><span class="scen-desc">Cooling failure, rapid temperature rise</span>
+                        </button>
+                        <button class="btn scenario-btn" data-scen="VIB" onclick="setScenario('VIB')">
+                            <span class="scen-name">Bearing Wear</span><span class="scen-desc">Abnormal shaft vibration increase</span>
+                        </button>
+                        <button class="btn scenario-btn" data-scen="PRESS" onclick="setScenario('PRESS')">
+                            <span class="scen-name">Over-Pressure</span><span class="scen-desc">Hydraulic line pressure spike</span>
+                        </button>
+                        <button class="btn scenario-btn" data-scen="COMBO" onclick="setScenario('COMBO')">
+                            <span class="scen-name">Combined Fault</span><span class="scen-desc">Multiple sensors degrade simultaneously</span>
+                        </button>
+                        <button class="btn scenario-btn" data-scen="DRIFT" onclick="setScenario('DRIFT')">
+                            <span class="scen-name">Gradual Drift</span><span class="scen-desc">Slow degradation from long-term wear</span>
+                        </button>
+                        <button class="btn scenario-btn" data-scen="NOISE" onclick="setScenario('NOISE')">
+                            <span class="scen-name">Sensor Noise</span><span class="scen-desc">Intermittent spikes, unstable readings</span>
+                        </button>
+                        <button class="btn scenario-btn" data-scen="SHOCK" onclick="setScenario('SHOCK')">
+                            <span class="scen-name">Shock Event</span><span class="scen-desc">Single sudden spike before shutdown</span>
+                        </button>
+                    </div>
+                    <div class="divider"></div>
+                    <div class="controls-row">
+                        <div class="slider-group">
+                            <div class="slider-label"><span>Simulation Speed</span><span id="speedLabel">1.0x</span></div>
+                            <input type="range" id="speedSlider" min="0.5" max="3" step="0.1" value="1" oninput="updateSpeed(this.value)">
+                        </div>
+                        <div class="slider-group">
+                            <div class="slider-label"><span>Noise Intensity</span><span id="noiseLabel">1.0x</span></div>
+                            <input type="range" id="noiseSlider" min="0" max="2" step="0.1" value="1" oninput="updateNoise(this.value)">
+                        </div>
+                        <div class="slider-group">
+                            <div class="slider-label"><span>Auto-Control Sensitivity</span><span id="thresholdLabel">85%</span></div>
+                            <input type="range" id="thresholdSlider" min="70" max="95" step="1" value="85" oninput="updateThreshold(this.value)">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-head">
+                    <span class="card-title"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>System Event Log</span>
+                </div>
+                <div class="card-body" style="padding-top:0">
+                    <div class="log-panel" id="logPanel">
+                        <div class="log-entry"><span class="log-time">[--:--:--]</span><span class="log-msg system">Control center initialized. Ready for simulation.</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="side-col">
+            <div class="card">
+                <div class="card-head">
+                    <span class="card-title"><svg viewBox="0 0 24 24"><path d="M12 2a4 4 0 0 1 4 4v1h1a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-8a3 3 0 0 1 3-3h1V6a4 4 0 0 1 4-4z"/></svg>ML Inference Framework</span>
+                    <span class="model-badge">v2.4.1-sim</span>
+                </div>
+                <div class="card-body">
+                    <p style="font-size:0.78rem;color:var(--text-secondary);line-height:1.55;margin-bottom:4px;">
+                        A simulated real-time model scans multi-sensor time-series in windowed batches and aggregates weighted deviations into a defect probability score.
+                    </p>
+                    <div class="formula-block">
+                        <div class="formula-main">P(defect) = min(99.9, &Sigma; W<sub>i</sub> &middot; max(0, S<sub>i</sub> &minus; T<sub>i</sub>) + &epsilon;)</div>
+                        <div class="formula-sub">W<sub>temp</sub>=1.5 &middot; W<sub>vib</sub>=3.0 &middot; W<sub>press</sub>=0.5 &middot; &epsilon; ~ U(0, 1.5)</div>
+                    </div>
+                    <div class="pipeline" id="pipeline">
+                        <span class="pipe-node" data-step="0">Ingest</span><span class="pipe-arrow">&rarr;</span>
+                        <span class="pipe-node" data-step="1">Normalize</span><span class="pipe-arrow">&rarr;</span>
+                        <span class="pipe-node" data-step="2">Features</span><span class="pipe-arrow">&rarr;</span>
+                        <span class="pipe-node" data-step="3">Weighted Sum</span><span class="pipe-arrow">&rarr;</span>
+                        <span class="pipe-node" data-step="4">Output</span>
+                    </div>
+                    <div class="divider"></div>
+                    <div class="criteria-list">
+                        <div class="criteria-item temp">
+                            <div class="criteria-name">Temperature threshold (<span class="mono-val">&gt; 70 &deg;C</span>)</div>
+                            <div class="criteria-desc">&Delta;T = max(0, T &minus; 70). Contribution = <span class="mono-val">1.5 &times; &Delta;T</span></div>
+                        </div>
+                        <div class="criteria-item vib">
+                            <div class="criteria-name">Vibration threshold (<span class="mono-val">&gt; 15 Hz</span>)</div>
+                            <div class="criteria-desc">&Delta;V = max(0, V &minus; 15). Contribution = <span class="mono-val">3.0 &times; &Delta;V</span></div>
+                        </div>
+                        <div class="criteria-item press">
+                            <div class="criteria-name">Pressure threshold (<span class="mono-val">&gt; 120 kPa</span>)</div>
+                            <div class="criteria-desc">&Delta;P = max(0, P &minus; 120). Contribution = <span class="mono-val">0.5 &times; &Delta;P</span></div>
+                        </div>
+                        <div class="criteria-item auto">
+                            <div class="criteria-name">Auto feedback (<span class="mono-val">&ge; threshold</span>)</div>
+                            <div class="criteria-desc">When P exceeds the set threshold, COOLING mode activates: forced cooling, RPM reduction, scenario reset.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-head">
+                    <span class="card-title"><svg viewBox="0 0 24 24"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>Feature Contribution Analysis</span>
+                </div>
+                <div class="card-body">
+                    <div class="contrib-list">
+                        <div class="contrib-row">
+                            <span class="contrib-label">Temp</span>
+                            <div class="contrib-bar-track"><div id="contribTemp" class="contrib-bar-fill" style="background:var(--cyan);width:0%"></div></div>
+                            <span id="contribTempPct" class="contrib-pct">0%</span>
+                        </div>
+                        <div class="contrib-row">
+                            <span class="contrib-label">Vibration</span>
+                            <div class="contrib-bar-track"><div id="contribVib" class="contrib-bar-fill" style="background:var(--yellow);width:0%"></div></div>
+                            <span id="contribVibPct" class="contrib-pct">0%</span>
+                        </div>
+                        <div class="contrib-row">
+                            <span class="contrib-label">Pressure</span>
+                            <div class="contrib-bar-track"><div id="contribPress" class="contrib-bar-fill" style="background:var(--text-tertiary);width:0%"></div></div>
+                            <span id="contribPressPct" class="contrib-pct">0%</span>
+                        </div>
+                        <div class="contrib-row">
+                            <span class="contrib-label">Noise &epsilon;</span>
+                            <div class="contrib-bar-track"><div id="contribNoise" class="contrib-bar-fill" style="background:var(--purple);width:0%"></div></div>
+                            <span id="contribNoisePct" class="contrib-pct">0%</span>
+                        </div>
+                    </div>
+                    <div class="divider"></div>
+                    <div class="stats-grid">
+                        <div class="stat-box"><div class="stat-label">Inferences</div><div id="statInferences" class="stat-value">0</div></div>
+                        <div class="stat-box"><div class="stat-label">Interventions</div><div id="statInterventions" class="stat-value">0</div></div>
+                        <div class="stat-box"><div class="stat-label">Peak Probability</div><div id="statMaxProb" class="stat-value">0.0%</div></div>
+                        <div class="stat-box"><div class="stat-label">Uptime</div><div id="statUptime" class="stat-value">00:00</div></div>
+                    </div>
+                    <div class="tag-row">
+                        <span class="tag">Random Forest (sim)</span>
+                        <span class="tag">60-tick window</span>
+                        <span class="tag">Z-score norm</span>
+                        <span class="tag">Closed-loop</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(() => {
+    'use strict';
+
+    let isRunning = false;
+    let timer = null;
+    let systemState = 'NORMAL';
+    let currentScenario = 'NORMAL';
+    let speedMultiplier = 1.0;
+    let noiseMultiplier = 1.0;
+    let autoThreshold = 85;
+    let tickCount = 0;
+    let inferenceCount = 0;
+    let interventionCount = 0;
+    let maxProb = 0;
+    let startTime = null;
+    let uptimeTimer = null;
+    let pipelineStep = 0;
+    let shockCooldown = 0;
+    let driftFactor = 0;
+    let lastNoiseEpsilon = 0;
+
+    const sensors = { temp: 60.0, vibration: 10.0, pressure: 100.0 };
+    const history = { temp: [], vib: [], press: [], prob: [] };
+    const HISTORY_LEN = 60;
+    const logs = [];
+
+    const THRESHOLDS = { temp: 70, vib: 15, press: 120 };
+    const WEIGHTS = { temp: 1.5, vib: 3.0, press: 0.5 };
+
+    const SCENARIO_INFO = {
+        NORMAL: 'Normal load operation',
+        HOT: 'Thermal runaway fault injection',
+        VIB: 'Bearing wear (vibration) scenario',
+        PRESS: 'Over-pressure fault injection',
+        COMBO: 'Combined fault (multi-sensor)',
+        DRIFT: 'Gradual degradation drift',
+        NOISE: 'Sensor noise / spike injection',
+        SHOCK: 'Shock event (sudden spike)'
+    };
+
+    function rand(min, max) { return min + Math.random() * (max - min); }
+    function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+    function pushHistory(key, val) {
+        history[key].push(val);
+        if (history[key].length > HISTORY_LEN) history[key].shift();
+    }
+
+    function stdDev(arr) {
+        if (arr.length < 2) return 0;
+        const mean = arr.reduce((a, b) => a + b, 0) / arr.length;
+        return Math.sqrt(arr.reduce((s, x) => s + (x - mean) ** 2, 0) / arr.length);
+    }
+
+    function addLog(message, type = 'info') {
+        const time = new Date().toLocaleTimeString('en-US', { hour12: false });
+        logs.push({ time, message, type });
+        const panel = document.getElementById('logPanel');
+        const entry = document.createElement('div');
+        entry.className = 'log-entry';
+        entry.innerHTML = `<span class="log-time">[${time}]</span><span class="log-msg ${type}">${message}</span>`;
+        panel.appendChild(entry);
+        panel.scrollTop = panel.scrollHeight;
+        if (logs.length > 200) {
+            logs.shift();
+            if (panel.firstChild) panel.removeChild(panel.firstChild);
+        }
+    }
+
+    function predictDefect() {
+        const deltaTemp = Math.max(0, sensors.temp - THRESHOLDS.temp);
+        const deltaVib = Math.max(0, sensors.vibration - THRESHOLDS.vib);
+        const deltaPress = Math.max(0, sensors.pressure - THRESHOLDS.press);
+
+        const wTemp = WEIGHTS.temp * deltaTemp;
+        const wVib = WEIGHTS.vib * deltaVib;
+        const wPress = WEIGHTS.press * deltaPress;
+        lastNoiseEpsilon = rand(0, 1.5) * noiseMultiplier;
+
+        let temporalBoost = 0;
+        if (history.temp.length >= 10) {
+            const recentTempSlope = (sensors.temp - history.temp[history.temp.length - 10]) / 10;
+            const recentVibSlope = (sensors.vibration - history.vib[history.vib.length - 10]) / 10;
+            if (recentTempSlope > 0.3) temporalBoost += recentTempSlope * 2;
+            if (recentVibSlope > 0.2) temporalBoost += recentVibSlope * 3;
+        }
+
+        const raw = wTemp + wVib + wPress + lastNoiseEpsilon + temporalBoost;
+        const prob = Math.min(99.9, raw);
+        const prevProb = history.prob.length ? history.prob[history.prob.length - 1] : prob;
+        const smoothed = prevProb * 0.25 + prob * 0.75;
+
+        return {
+            prob: smoothed,
+            raw: prob,
+            contributions: { temp: wTemp, vib: wVib, press: wPress, noise: lastNoiseEpsilon + temporalBoost },
+            confidence: clamp(98.5 - (noiseMultiplier - 1) * 8 - stdDev(history.prob.slice(-10)) * 0.5, 82, 99.5),
+            latency: Math.round(8 + rand(0, 12) + (noiseMultiplier * 3))
+        };
+    }
+
+    function animatePipeline() {
+        document.querySelectorAll('.pipe-node').forEach(n => n.classList.remove('active'));
+        const active = document.querySelector(`.pipe-node[data-step="${pipelineStep}"]`);
+        if (active) active.classList.add('active');
+        pipelineStep = (pipelineStep + 1) % 5;
+    }
+
+    function applyScenario() {
+        const n = noiseMultiplier;
+        switch (currentScenario) {
+            case 'NORMAL':
+                sensors.temp += rand(-0.3, 0.9) * n;
+                sensors.vibration += rand(-0.15, 0.45) * n;
+                sensors.pressure += rand(-0.5, 1.5) * n;
+                break;
+            case 'HOT':
+                sensors.temp += rand(1.0, 3.5) * n;
+                sensors.vibration += rand(0, 0.5) * n;
+                sensors.pressure += rand(0, 1.2) * n;
+                break;
+            case 'VIB':
+                sensors.temp += rand(0, 0.6) * n;
+                sensors.vibration += rand(0.8, 2.8) * n;
+                sensors.pressure += rand(0, 0.6) * n;
+                break;
+            case 'PRESS':
+                sensors.temp += rand(0, 0.4) * n;
+                sensors.vibration += rand(0, 0.4) * n;
+                sensors.pressure += rand(2.0, 8.0) * n;
+                break;
+            case 'COMBO':
+                sensors.temp += rand(0.8, 2.2) * n;
+                sensors.vibration += rand(0.6, 1.8) * n;
+                sensors.pressure += rand(1.5, 4.0) * n;
+                break;
+            case 'DRIFT':
+                driftFactor = Math.min(driftFactor + 0.002, 1);
+                sensors.temp += (0.15 + driftFactor * 0.4) * n;
+                sensors.vibration += (0.08 + driftFactor * 0.25) * n;
+                sensors.pressure += (0.1 + driftFactor * 0.3) * n;
+                break;
+            case 'NOISE':
+                sensors.temp += rand(-2, 2) * n;
+                sensors.vibration += rand(-1.5, 1.5) * n;
+                sensors.pressure += rand(-3, 3) * n;
+                if (Math.random() < 0.15) {
+                    const spike = ['temp', 'vibration', 'pressure'][Math.floor(Math.random() * 3)];
+                    sensors[spike === 'vibration' ? 'vibration' : spike] += rand(5, 15) * n;
+                    const label = spike === 'temp' ? 'temperature' : spike === 'vibration' ? 'vibration' : 'pressure';
+                    addLog(`Sensor spike detected on ${label} channel`, 'warn');
+                }
+                break;
+            case 'SHOCK':
+                if (shockCooldown <= 0 && Math.random() < 0.08) {
+                    sensors.temp += rand(8, 18) * n;
+                    sensors.vibration += rand(6, 14) * n;
+                    sensors.pressure += rand(10, 25) * n;
+                    shockCooldown = 8;
+                    addLog('Shock event triggered -- sudden multi-sensor anomaly', 'danger');
+                } else {
+                    sensors.temp += rand(-0.2, 0.5) * n;
+                    sensors.vibration += rand(-0.2, 0.5) * n;
+                    sensors.pressure += rand(-0.3, 0.8) * n;
+                }
+                if (shockCooldown > 0) shockCooldown--;
+                break;
+        }
+    }
+
+    function applyCooling() {
+        sensors.temp -= rand(2.0, 5.5);
+        sensors.vibration -= rand(0.5, 2.3);
+        sensors.pressure -= rand(2.0, 7.0);
+    }
+
+    function enforceBounds() {
+        sensors.temp = clamp(sensors.temp, 50, 130);
+        sensors.vibration = clamp(sensors.vibration, 8, 35);
+        sensors.pressure = clamp(sensors.pressure, 95, 220);
+    }
+
+    function runLoop() {
+        tickCount++;
+        animatePipeline();
+        if (systemState === 'NORMAL') applyScenario();
+        else applyCooling();
+        enforceBounds();
+
+        const result = predictDefect();
+        inferenceCount++;
+        if (result.prob > maxProb) maxProb = result.prob;
+
+        pushHistory('temp', sensors.temp);
+        pushHistory('vib', sensors.vibration);
+        pushHistory('press', sensors.pressure);
+        pushHistory('prob', result.prob);
+
+        updateUI(result);
+        drawCharts();
+
+        if (result.prob >= autoThreshold && systemState === 'NORMAL') {
+            enterCooling(result.prob);
+        } else if (systemState === 'COOLING' &&
+            sensors.temp <= 66 && sensors.vibration <= 13 && sensors.pressure <= 115 &&
+            result.prob < autoThreshold * 0.6) {
+            exitCooling();
+        }
+    }
+
+    function enterCooling(prob) {
+        systemState = 'COOLING';
+        interventionCount++;
+        document.getElementById('statusPill').className = 'status-pill cooling';
+        document.getElementById('statusText').textContent = 'Auto Feedback Active';
+        document.getElementById('alertBanner').classList.add('visible');
+        document.getElementById('alertText').innerHTML =
+            `<strong>Auto feedback active</strong> &mdash; defect probability ${prob.toFixed(1)}% (threshold ${autoThreshold}%). Cooling and deceleration in progress.`;
+        addLog(`[CRITICAL] Defect risk ${prob.toFixed(1)}% -- closed-loop control engaged. Forced cooling and RPM reduction.`, 'danger');
+    }
+
+    function exitCooling() {
+        systemState = 'NORMAL';
+        currentScenario = 'NORMAL';
+        driftFactor = 0;
+        shockCooldown = 0;
+        document.getElementById('statusPill').className = 'status-pill';
+        document.getElementById('statusText').textContent = 'Normal Run';
+        document.getElementById('alertBanner').classList.remove('visible');
+        document.querySelectorAll('.scenario-btn').forEach(btn => btn.classList.remove('active', 'normal-active'));
+        document.querySelector('[data-scen="NORMAL"]').classList.add('normal-active');
+        addLog('Safe recovery -- all sensors within limits. Returning to normal operation.', 'system');
+    }
+
+    function updateUI(result) {
+        const { prob, contributions, confidence, latency } = result;
+
+        document.getElementById('tempVal').textContent = sensors.temp.toFixed(1);
+        document.getElementById('vibVal').textContent = sensors.vibration.toFixed(1);
+        document.getElementById('pressVal').textContent = sensors.pressure.toFixed(1);
+        document.getElementById('probVal').textContent = prob.toFixed(1);
+        document.getElementById('confidenceVal').textContent = confidence.toFixed(1);
+        document.getElementById('latencyVal').textContent = latency;
+        document.getElementById('tempSigma').textContent = stdDev(history.temp.slice(-20)).toFixed(2);
+        document.getElementById('vibSigma').textContent = stdDev(history.vib.slice(-20)).toFixed(2);
+        document.getElementById('pressSigma').textContent = stdDev(history.press.slice(-20)).toFixed(2);
+
+        setBar('tempBar', sensors.temp, 120, 75);
+        setBar('vibBar', sensors.vibration, 30, 16);
+        setBar('pressBar', sensors.pressure, 200, 130);
+        setBar('probBar', prob, 100, autoThreshold, true);
+
+        setCardAlert('cardTemp', sensors.temp, 75);
+        setCardAlert('cardVib', sensors.vibration, 16);
+        setCardAlert('cardPress', sensors.pressure, 130);
+        const probCard = document.getElementById('cardProb');
+        probCard.classList.toggle('critical', prob >= autoThreshold);
+        probCard.classList.toggle('warn', prob >= autoThreshold * 0.7 && prob < autoThreshold);
+
+        const total = contributions.temp + contributions.vib + contributions.press + contributions.noise || 1;
+        updateContrib('contribTemp', 'contribTempPct', contributions.temp, total);
+        updateContrib('contribVib', 'contribVibPct', contributions.vib, total);
+        updateContrib('contribPress', 'contribPressPct', contributions.press, total);
+        updateContrib('contribNoise', 'contribNoisePct', contributions.noise, total);
+
+        document.getElementById('statInferences').textContent = inferenceCount;
+        document.getElementById('statInterventions').textContent = interventionCount;
+        document.getElementById('statMaxProb').textContent = maxProb.toFixed(1) + '%';
+
+        drawSparkline('sparkTemp', history.temp, '#22d3ee');
+        drawSparkline('sparkVib', history.vib, '#a78bfa');
+        drawSparkline('sparkPress', history.press, '#34d399');
+        drawSparkline('sparkProb', history.prob, prob >= autoThreshold ? '#f87171' : '#fbbf24');
+    }
+
+    function setBar(id, val, max, alertThres, isProb) {
+        const el = document.getElementById(id);
+        el.style.width = clamp((val / max) * 100, 0, 100) + '%';
+        if (val >= alertThres) el.style.background = 'var(--red)';
+        else if (val >= alertThres * 0.75) el.style.background = 'var(--yellow)';
+        else el.style.background = isProb ? 'var(--yellow)' : 'var(--cyan)';
+    }
+
+    function setCardAlert(id, val, thres) {
+        const el = document.getElementById(id);
+        el.classList.toggle('alert', val >= thres);
+        el.classList.toggle('warn', val >= thres * 0.85 && val < thres);
+    }
+
+    function updateContrib(barId, pctId, val, total) {
+        const pct = (val / total) * 100;
+        document.getElementById(barId).style.width = pct + '%';
+        document.getElementById(pctId).textContent = pct.toFixed(0) + '%';
+    }
+
+    function drawSparkline(canvasId, data, color) {
+        const canvas = document.getElementById(canvasId);
+        const ctx = canvas.getContext('2d');
+        const w = canvas.width, h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+        if (data.length < 2) return;
+        const min = Math.min(...data), max = Math.max(...data);
+        const range = max - min || 1;
+        ctx.beginPath();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.5;
+        data.forEach((v, i) => {
+            const x = (i / (HISTORY_LEN - 1)) * w;
+            const y = h - ((v - min) / range) * (h - 4) - 2;
+            i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+        ctx.lineTo(w, h);
+        ctx.lineTo(0, h);
+        ctx.closePath();
+        ctx.fillStyle = color + '18';
+        ctx.fill();
+    }
+
+    function drawCharts() {
+        const canvas = document.getElementById('mainChart');
+        const parent = canvas.parentElement;
+        canvas.width = parent.clientWidth * devicePixelRatio;
+        canvas.height = parent.clientHeight * devicePixelRatio;
+        canvas.style.width = parent.clientWidth + 'px';
+        canvas.style.height = parent.clientHeight + 'px';
+
+        const ctx = canvas.getContext('2d');
+        const w = canvas.width, h = canvas.height;
+        const pad = 30 * devicePixelRatio;
+        ctx.clearRect(0, 0, w, h);
+
+        ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+        ctx.lineWidth = 1;
+        for (let i = 0; i <= 4; i++) {
+            const y = pad + (i / 4) * (h - pad * 2);
+            ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(w - pad, y); ctx.stroke();
+        }
+
+        const norm = (arr, lo, hi) => arr.map(v => clamp((v - lo) / (hi - lo), 0, 1));
+        const series = [
+            { data: norm(history.temp, 50, 120), color: '#22d3ee' },
+            { data: norm(history.vib, 8, 30), color: '#a78bfa' },
+            { data: norm(history.press, 95, 200), color: '#34d399' },
+            { data: norm(history.prob, 0, 100), color: '#fbbf24' }
+        ];
+
+        series.forEach(s => {
+            if (s.data.length < 2) return;
+            ctx.beginPath();
+            ctx.strokeStyle = s.color;
+            ctx.lineWidth = 1.5 * devicePixelRatio;
+            ctx.globalAlpha = 0.85;
+            s.data.forEach((v, i) => {
+                const x = pad + (i / (HISTORY_LEN - 1)) * (w - pad * 2);
+                const y = h - pad - v * (h - pad * 2);
+                i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+        });
+
+        if (history.prob.length) {
+            const yTh = h - pad - (autoThreshold / 100) * (h - pad * 2);
+            ctx.setLineDash([4 * devicePixelRatio, 4 * devicePixelRatio]);
+            ctx.strokeStyle = 'rgba(248, 113, 113, 0.5)';
+            ctx.lineWidth = 1 * devicePixelRatio;
+            ctx.beginPath(); ctx.moveTo(pad, yTh); ctx.lineTo(w - pad, yTh); ctx.stroke();
+            ctx.setLineDash([]);
+        }
+    }
+
+    window.setScenario = function(scen) {
+        currentScenario = scen;
+        if (scen !== 'DRIFT') driftFactor = 0;
+        if (scen !== 'SHOCK') shockCooldown = 0;
+        document.querySelectorAll('.scenario-btn').forEach(btn => btn.classList.remove('active', 'normal-active'));
+        const btn = document.querySelector(`[data-scen="${scen}"]`);
+        if (scen === 'NORMAL') btn.classList.add('normal-active');
+        else btn.classList.add('active');
+        addLog(`Scenario switched to [${SCENARIO_INFO[scen]}]`, 'system');
+    };
+
+    window.updateSpeed = function(v) {
+        speedMultiplier = parseFloat(v);
+        document.getElementById('speedLabel').textContent = speedMultiplier.toFixed(1) + 'x';
+        if (isRunning) {
+            clearInterval(timer);
+            timer = setInterval(runLoop, Math.round(500 / speedMultiplier));
+        }
+    };
+
+    window.updateNoise = function(v) {
+        noiseMultiplier = parseFloat(v);
+        document.getElementById('noiseLabel').textContent = noiseMultiplier.toFixed(1) + 'x';
+    };
+
+    window.updateThreshold = function(v) {
+        autoThreshold = parseInt(v, 10);
+        document.getElementById('thresholdLabel').textContent = autoThreshold + '%';
+    };
+
+    window.startSimulation = function() {
+        if (isRunning) return;
+        isRunning = true;
+        startTime = Date.now();
+        document.getElementById('btnStart').classList.add('active');
+        addLog('Predictive control pipeline started -- ML inference loop running', 'system');
+        timer = setInterval(runLoop, Math.round(500 / speedMultiplier));
+        uptimeTimer = setInterval(updateUptime, 1000);
+    };
+
+    window.stopSimulation = function() {
+        if (!isRunning) return;
+        isRunning = false;
+        document.getElementById('btnStart').classList.remove('active');
+        clearInterval(timer);
+        clearInterval(uptimeTimer);
+        addLog('Simulation paused', 'warn');
+    };
+
+    window.resetSimulation = function() {
+        window.stopSimulation();
+        systemState = 'NORMAL';
+        currentScenario = 'NORMAL';
+        tickCount = 0;
+        inferenceCount = 0;
+        interventionCount = 0;
+        maxProb = 0;
+        driftFactor = 0;
+        shockCooldown = 0;
+        startTime = null;
+        Object.assign(sensors, { temp: 60, vibration: 10, pressure: 100 });
+        history.temp = []; history.vib = []; history.press = []; history.prob = [];
+        document.getElementById('statusPill').className = 'status-pill';
+        document.getElementById('statusText').textContent = 'Normal Run';
+        document.getElementById('alertBanner').classList.remove('visible');
+        document.querySelectorAll('.scenario-btn').forEach(btn => btn.classList.remove('active', 'normal-active'));
+        document.querySelector('[data-scen="NORMAL"]').classList.add('normal-active');
+        updateUI({ prob: 0, contributions: { temp: 0, vib: 0, press: 0, noise: 0 }, confidence: 98.2, latency: 12 });
+        document.getElementById('statUptime').textContent = '00:00';
+        drawCharts();
+        addLog('All sensor and model state reset', 'system');
+    };
+
+    window.exportLogs = function() {
+        const text = logs.map(l => `[${l.time}] ${l.message}`).join('\n');
+        const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `maintenance-log-${Date.now()}.txt`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+        addLog('Event log exported to file', 'info');
+    };
+
+    function updateUptime() {
+        if (!startTime) return;
+        const sec = Math.floor((Date.now() - startTime) / 1000);
+        document.getElementById('statUptime').textContent =
+            `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+    }
+
+    window.addEventListener('resize', drawCharts);
+    updateUI({ prob: 0, contributions: { temp: 0, vib: 0, press: 0, noise: 0 }, confidence: 98.2, latency: 12 });
+    drawCharts();
+})();
+</script>
+
+</body>
+</html>
